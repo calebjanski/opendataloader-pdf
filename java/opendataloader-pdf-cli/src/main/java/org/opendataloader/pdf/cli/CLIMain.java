@@ -19,6 +19,7 @@ import org.apache.commons.cli.*;
 import org.opendataloader.pdf.api.Config;
 import org.opendataloader.pdf.api.OpenDataLoaderPDF;
 import org.opendataloader.pdf.containers.StaticLayoutContainers;
+import org.opendataloader.pdf.entities.ProcessingResult;
 
 import java.io.File;
 import java.util.Locale;
@@ -148,12 +149,12 @@ public class CLIMain {
             return true;
         }
         try {
-            OpenDataLoaderPDF.processFile(file.getAbsolutePath(), config);
-            return true;
-        } catch (Exception exception) {
-            LOGGER.log(Level.SEVERE, "Exception during processing file " + file.getAbsolutePath() + ": " +
-                exception.getMessage(), exception);
-            return false;
+            ProcessingResult result = OpenDataLoaderPDF.processFile(file.getAbsolutePath(), config);
+            if (result.isFailure()) {
+                LOGGER.log(Level.WARNING, "Exception during processing file {0}: {1}",
+                    new Object[]{file.getAbsolutePath(), result.getError().getMessage()});
+            }
+            return result.isSuccess();
         } finally {
             StaticLayoutContainers.closeContrastRatioConsumer();
         }
