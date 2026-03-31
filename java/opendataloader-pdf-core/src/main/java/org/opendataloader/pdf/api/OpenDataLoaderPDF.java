@@ -15,6 +15,7 @@
  */
 package org.opendataloader.pdf.api;
 
+import org.opendataloader.pdf.entities.ProcessingResult;
 import org.opendataloader.pdf.hybrid.HybridClientFactory;
 import org.opendataloader.pdf.processors.DocumentProcessor;
 
@@ -43,26 +44,31 @@ public final class OpenDataLoaderPDF {
      *
      * @param inputPdfName The path to the input PDF file.
      * @param config       The configuration object specifying output formats and other options.
-     * @throws IOException If an error occurs during file reading or processing.
+     * @return a {@link ProcessingResult} indicating success or failure with the cause
      */
-    public static void processFile(String inputPdfName, Config config) throws IOException {
-        if (!isValidInputFile(inputPdfName)) return;
-
-        DocumentProcessor.processFile(inputPdfName, config);
+    public static ProcessingResult processFile(String inputPdfName, Config config) {
+        try {
+            validateInputFile(inputPdfName);         // throws on bad input
+            DocumentProcessor.processFile(inputPdfName, config);
+            return ProcessingResult.success(inputPdfName);
+        } catch (IllegalArgumentException | IOException e) {
+            LOGGER.log(Level.WARNING, "Failed to process file: {0} — {1}",
+                new Object[]{inputPdfName, e.getMessage()});
+            return ProcessingResult.failure(inputPdfName, e);
+        }
     }
 
     /**
      * Validates whether the given path refers to a valid PDF file.
      *
      * @param inputPdfName the path to the input file
-     * @return {@code true} if the path is non-null, points to an existing
-     * regular file, and has a .pdf extension; {@code false} otherwise
+     * @throws IllegalArgumentException if the path is null/blank, invalid, non-existent,
+     *                                  not a regular file, or not a .pdf file
      */
-    private static boolean isValidInputFile(String inputPdfName) {
+    private static void validateInputFile(String inputPdfName) {
 
         if (inputPdfName == null || inputPdfName.isBlank()) {
-            LOGGER.log(Level.WARNING, "Input file path is null or empty");
-            return false;
+            throw new IllegalArgumentException("Input file path is null or empty");
         }
 
         final Path path;
@@ -70,26 +76,21 @@ public final class OpenDataLoaderPDF {
         try {
             path = Paths.get(inputPdfName);
         } catch (InvalidPathException ex) {
-            LOGGER.log(Level.WARNING, () -> "Invalid file path: " + inputPdfName);
-            return false;
+            throw new IllegalArgumentException("Invalid file path: " + inputPdfName);
         }
 
         if (!Files.exists(path)) {
-            LOGGER.log(Level.WARNING, () -> "File does not exist: " + inputPdfName);
-            return false;
+            throw new IllegalArgumentException("File does not exist: " + inputPdfName);
         }
 
         if (!Files.isRegularFile(path)) {
-            LOGGER.log(Level.WARNING, () -> "Not a valid file: " + inputPdfName);
-            return false;
+            throw new IllegalArgumentException("Not a valid file: " + inputPdfName);
         }
 
         if (!path.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(".pdf")) {
-            LOGGER.log(Level.WARNING, () -> "Not a PDF file: " + inputPdfName);
-            return false;
+            throw new IllegalArgumentException("Not a PDF file: " + inputPdfName);
         }
 
-        return true;
     }
 
     /**
